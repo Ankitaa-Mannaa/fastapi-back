@@ -30,11 +30,15 @@ class UserOut(UserBase):
 # =========================================================
 class AgentBase(BaseModel):
     name: str
-    type: Optional[str] = None   # appointment/emailing/telephony (Stats Page)
-    status: str                  # online/offline
+    status: str   # online/offline
+    type: Optional[str] = None  # appointment/emailing/telephony (Stats Page)
 
 class AgentOut(AgentBase):
     id: int
+    appointments: Optional[int] = 0
+    calls_handled: Optional[int] = 0
+    emails_sent: Optional[int] = 0
+    users: Optional[int] = 0  
     class Config:
         orm_mode = True
 
@@ -66,37 +70,13 @@ class HealthOut(BaseModel):
 # =========================================================
 # AI BRAIN (AI Brain Management Page)
 # =========================================================
-class AIBrainOut(BaseModel):
+class KnowledgeBaseOut(BaseModel):
     id: int
     user_id: int
-    website_sources: int
-    files: int
-    snippets: int
-    status: str    # active / inactive
-    class Config:
-        orm_mode = True
+    data: str | None
+    data_type: str
+    path: str | None
 
-class FileOut(BaseModel):
-    id: int
-    user_id: int
-    name: str
-    type: str
-    uploaded: datetime
-    class Config:
-        orm_mode = True
-
-class SnippetOut(BaseModel):
-    id: int
-    user_id: int
-    content: str
-    class Config:
-        orm_mode = True
-
-class SourceOut(BaseModel):
-    id: int
-    user_id: int
-    url: str
-    added_at: datetime
     class Config:
         orm_mode = True
 
@@ -107,13 +87,12 @@ class SourceOut(BaseModel):
 class BillingOut(BaseModel):
     id: int
     user_id: int
-    user_name: str   # <-- added for list
-    call_credit: int
-    email_credit: int
-    message_credit: int
-    current_plan: str
-    renewal_date: datetime
-    status: str      # active / inactive
+    user_name: str
+    subscription_type: str
+    subscription_status: str
+    subscription_start: datetime
+    subscription_end: datetime
+    subscription_duration: str
 
     class Config:
         orm_mode = True

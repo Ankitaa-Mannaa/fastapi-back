@@ -13,22 +13,14 @@ class Users(Base):
     isDeleted = Column(Boolean) # active, inactive, deleted, subscribed
 
 
-class Agent(Base):
-    __tablename__ = "agents"
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(100))
-    users = Column(Integer)          
-    appointments = Column(Integer)   
-    emails_sent = Column(Integer)    
-    calls_handled = Column(Integer)  
-    status = Column(String(50))   
-
-
 class PhoneAgent(Base):
     __tablename__ = "phone_agent"
     id = Column(Integer, primary_key=True, index=True)
-    agent_name = Column(String(100))
-    status = Column(Boolean)  # true=Online, false=Offline
+    agent_name = Column(String)
+    language = Column(String)
+    status = Column(Boolean)
+    voice = Column(String)
+    phone_number = Column(String)
     user_id = Column(Integer, ForeignKey("users.id"))
 
 
@@ -80,47 +72,15 @@ class Health(Base):
     long_response_delays = Column(Integer)
     created_at = Column(DateTime)
 
-class AIBrain(Base):
-    __tablename__ = "ai_brain"
+
+class KnowledgeBase(Base):
+    __tablename__ = "knowledge_base"
     id = Column(Integer, primary_key=True, index=True)
+    data = Column(String)              # text or snippet
+    data_type = Column(String(50))     # file / snippet / source / website
+    path = Column(String(255))         # file path or URL
     user_id = Column(Integer, ForeignKey("users.id"))
-    website_sources = Column(Integer)
-    files = Column(Integer)
-    snippets = Column(Integer)
-    status = Column(String(50))  # active/inactive
 
-class File(Base):
-    __tablename__ = "files"
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), index=True)
-    name = Column(String(200))
-    type = Column(String(50))   # PDF, DOCX, etc.
-    uploaded = Column(DateTime)
-
-class Snippet(Base):
-    __tablename__ = "snippets"
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
-    content = Column(String)
-
-class Source(Base):
-    __tablename__ = "sources"
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
-    url = Column(String(500))
-    added_at = Column(DateTime)
-
-
-class Billing(Base):
-    __tablename__ = "billing"
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
-    call_credit = Column(Integer)
-    email_credit = Column(Integer)
-    message_credit = Column(Integer)
-    current_plan = Column(String(50))
-    renewal_date = Column(DateTime)
-    status = Column(String(50))  # active/inactive
 
 class Log(Base):
     __tablename__ = "logs"
@@ -130,3 +90,4 @@ class Log(Base):
     date = Column(DateTime)
     type = Column(String(50))  # Email/Call/Conversation
     description = Column(String(200))
+    
