@@ -1,17 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from .. import models, schemas
-from ..database import SessionLocal
+from database import get_db
+import models
+import schemas
+from users.models import Users
+
 
 router = APIRouter(prefix="/api/users", tags=["User Management"])
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 # ---- LIST USERS ----
 @router.get("/", response_model=List[schemas.UserOut])
@@ -24,9 +21,9 @@ def list_users(
 ):
     query = db.query(models.User)
     if search:
-        query = query.filter(models.User.name.ilike(f"%{search}%") | models.User.email.ilike(f"%{search}%"))
+        query = query.filter(models.Users.name.ilike(f"%{search}%") | models.User.email.ilike(f"%{search}%"))
     if status:
-        query = query.filter(models.User.status == status)
+        query = query.filter(models.Users.status == status)
     return query.offset(skip).limit(limit).all()
 
 # ---- GET SINGLE USER ----
@@ -40,7 +37,7 @@ def get_user(user_id: int, db: Session = Depends(get_db)):
 # ---- UPDATE USER (edit form) ----
 @router.put("/{user_id}", response_model=schemas.UserOut)
 def update_user(user_id: int, updates: schemas.UserUpdate, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.id == user_id).first()
+    user = db.query(models.Users).filter(models.Users.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     for key, value in updates.dict(exclude_unset=True).items():

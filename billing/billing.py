@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from .. import models, schemas
-from ..database import get_db
+from database import get_db
+from users.models import Users
+from . import models, schemas
 
 router = APIRouter(prefix="/api/billing", tags=["Billing & Subscription"])
 
@@ -10,7 +11,7 @@ router = APIRouter(prefix="/api/billing", tags=["Billing & Subscription"])
 #view
 @router.get("/", response_model=List[schemas.BillingOut])
 def get_subscriptions(db: Session = Depends(get_db)):
-    users = db.query(models.User).all()
+    users = db.query(models.Users).all()
     return [
         {
             "id": u.id,
@@ -29,7 +30,7 @@ def get_subscriptions(db: Session = Depends(get_db)):
 #toggle
 @router.patch("/{user_id}/status", response_model=schemas.BillingOut)
 def toggle_subscription_status(user_id: int, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.id == user_id).first()
+    user = db.query(models.Users).filter(models.Users.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -54,7 +55,7 @@ def toggle_subscription_status(user_id: int, db: Session = Depends(get_db)):
 #delete
 @router.delete("/{user_id}")
 def delete_user(user_id: int, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.id == user_id).first()
+    user = db.query(models.Users).filter(models.Users.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 

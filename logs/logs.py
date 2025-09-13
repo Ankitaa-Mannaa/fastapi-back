@@ -5,8 +5,9 @@ from datetime import datetime
 from fastapi.responses import StreamingResponse
 import io
 import csv
-from .. import models
-from ..database import get_db
+from database import get_db
+import models
+
 
 router = APIRouter(prefix="/api/logs", tags=["Logs & Troubleshooting"])
 

@@ -1,16 +1,11 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from .. import models
-from ..database import SessionLocal
+import models
+import schemas
+from database import get_db
 
 router = APIRouter(prefix="/api/stats", tags=["Dashboard Stats"])
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 # ---- USERS ----
 @router.get("/users")
