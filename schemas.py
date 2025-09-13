@@ -25,23 +25,6 @@ class UserOut(UserBase):
         orm_mode = True
 
 
-# =========================================================
-# AGENTS (Stats Page + Agent Monitoring Page)
-# =========================================================
-class AgentBase(BaseModel):
-    name: str
-    status: str   # online/offline
-    type: Optional[str] = None  # appointment/emailing/telephony (Stats Page)
-
-class AgentOut(AgentBase):
-    id: int
-    appointments: Optional[int] = 0
-    calls_handled: Optional[int] = 0
-    emails_sent: Optional[int] = 0
-    users: Optional[int] = 0  
-    class Config:
-        orm_mode = True
-
 
 # =========================================================
 # ACTIVITIES (Stats Page)
@@ -66,19 +49,6 @@ class HealthOut(BaseModel):
     class Config:
         orm_mode = True
 
-
-# =========================================================
-# AI BRAIN (AI Brain Management Page)
-# =========================================================
-class KnowledgeBaseOut(BaseModel):
-    id: int
-    user_id: int
-    data: str | None
-    data_type: str
-    path: str | None
-
-    class Config:
-        orm_mode = True
 
 
 # =========================================================
