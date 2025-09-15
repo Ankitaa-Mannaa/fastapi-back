@@ -63,8 +63,15 @@ class UserUpdate(BaseModel):
     subscriptionDurationType: Optional[str] = None
 
 
-class UserOut(UserBase):
+class UserOut(BaseModel):
     id: int
+    firstName: Optional[str] = None
+    lastName: Optional[str] = None
+    city: Optional[str] = None
+    email: str
+    name: Optional[str] = None
+    status: Optional[str] = None
 
     class Config:
         orm_mode = True
+

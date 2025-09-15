@@ -6,7 +6,8 @@ from fastapi.responses import StreamingResponse
 import io
 import csv
 from database import get_db
-import models
+from users.models import Users
+from agents import models as agent_models
 
 
 router = APIRouter(prefix="/api/logs", tags=["Logs & Troubleshooting"])
@@ -15,58 +16,66 @@ router = APIRouter(prefix="/api/logs", tags=["Logs & Troubleshooting"])
 @router.get("/")
 def get_logs(
     db: Session = Depends(get_db),
-    agent: Optional[str] = Query(None),
-    user: Optional[str] = Query(None),
-    start_date: Optional[datetime] = Query(None),
-    end_date: Optional[datetime] = Query(None),
-    keyword: Optional[str] = Query(None),
+    agent: Optional[str] = None,
+    user: Optional[str] = None,
+    start_date: Optional[datetime] = None,
+    end_date: Optional[datetime] = None,
+    keyword: Optional[str] = None,
+    user_id: Optional[int] = None,
 ):
+
     logs = []
+
     # EMAIL LOGS
-    emails = (
-        db.query(
-            models.Users.firstName,
-            models.Users.lastName,
-            models.EmailContent.status,
-            models.EmailContent.is_sent,
-            models.EmailContent.id.label("email_id"),
-            models.EmailCampaign.user_id,
-        )
-        .join(models.EmailCampaign, models.Users.id == models.EmailCampaign.user_id)
-        .join(models.EmailContent, models.EmailCampaign.id == models.EmailContent.campaign_id)
-        .all()
+    emails_query = (
+    db.query(
+        Users.firstName,
+        Users.lastName,
+        agent_models.EmailContent.status,
+        agent_models.EmailContent.is_sent,
+        agent_models.EmailContent.id.label("email_id"),
+        agent_models.EmailCampaign.user_id,
     )
+    .join(agent_models.EmailCampaign, Users.id == agent_models.EmailCampaign.user_id)
+    .join(agent_models.EmailContent, agent_models.EmailCampaign.id == agent_models.EmailContent.campaign_id)
+    )
+
+    if user_id:
+        emails_query = emails_query.filter(agent_models.EmailCampaign.user_id == user_id)
+
+    emails = emails_query.all()
+
     for e in emails:
         logs.append({
-            "user_name": f"{e.firstName} {e.lastName}".strip(),
+            "id": f"email-{e.email_id}",
+            "user_name": f"{e.firstName or ''} {e.lastName or ''}".strip(),
             "agent_name": None,   # emails don’t have agent_name
-            "date": None,         # email_content table in dump has no created_at
+            "date": None,         # email_content has no created_at in your schema
             "type": "Email",
             "description": e.status or ("Sent to recipient" if e.is_sent else "Not sent")
         })
+
     # CALL LOGS
     calls = (
         db.query(
-            models.CallRecord.id,
-            models.CallRecord.result,
-            models.CallRecord.created_at,
-            models.PhoneAgent.agent_name,
-            models.Users.firstName,
-            models.Users.lastName,
-        )
-        .join(models.PhoneAgent, models.CallRecord.agent_id == models.PhoneAgent.id)
-        .join(models.Users, models.PhoneAgent.user_id == models.Users.id)
-        .all()
+            agent_models.CallRecord.id,
+            agent_models.CallRecord.from_contact_number,
+            agent_models.CallRecord.contact_number,
+            agent_models.CallRecord.result,
+            agent_models.CallRecord.created_at,
+        ).all()
     )
+
     for c in calls:
         logs.append({
-            "user_name": f"{c.firstName} {c.lastName}".strip(),
-            "agent_name": c.agent_name,
+            "id": f"call-{c.id}",
+            "user_name": None,    # no relation to Users table
+            "agent_name": None,   # no relation to PhoneAgent table
             "date": c.created_at,
             "type": "Call",
-            "description": c.result
+            "description": f"From {c.from_contact_number} to {c.contact_number} - {c.result}"
         })
-    # FILTERS
+
     if agent:
         logs = [l for l in logs if l["agent_name"] and agent.lower() in l["agent_name"].lower()]
     if user:
@@ -81,42 +90,88 @@ def get_logs(
                 (not end_date or l["date"] <= end_date)
             )
         ]
+
     logs.sort(key=lambda x: x["date"] or datetime.min, reverse=True)
     return logs
 
 
 
-# DOWNLOAD LOGS (CSV)
-@router.get("/download")
-def download_logs(db: Session = Depends(get_db)):
-    logs = get_logs(db)
-
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(["ID", "User Name", "Agent Name", "Date", "Type", "Description"])
-    for l in logs:
-        writer.writerow([l["id"], l["user_name"], l["agent_name"], l["date"], l["type"], l["description"]])
-    output.seek(0)
-
-    return StreamingResponse(
-        output,
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=logs.csv"}
-    )
-
-
-
-# DELETE LOG (by ID)
-@router.delete("/{log_id}")
-def delete_log(log_id: str, db: Session = Depends(get_db)):
-    """
-    log_id format:
-      - "email-<id>" for email logs
-      - "call-<id>" for call logs
-    """
+# DOWNLOAD LOGS 
+@router.get("/download/{log_id}")
+def download_log(log_id: str, db: Session = Depends(get_db)):
     if log_id.startswith("email-"):
         email_id = int(log_id.replace("email-", ""))
-        email = db.query(models.EmailContent).filter(models.EmailContent.id == email_id).first()
+        email = (
+            db.query(
+                Users.firstName,
+                Users.lastName,
+                agent_models.EmailContent.status,
+                agent_models.EmailContent.is_sent,
+                agent_models.EmailContent.id.label("email_id"),
+                agent_models.EmailCampaign.user_id,
+            )
+            .join(agent_models.EmailCampaign, Users.id == agent_models.EmailCampaign.user_id)
+            .join(agent_models.EmailContent, agent_models.EmailCampaign.id == agent_models.EmailContent.campaign_id)
+            .filter(agent_models.EmailContent.id == email_id)
+            .first()
+        )
+        if not email:
+            raise HTTPException(status_code=404, detail="Email log not found")
+
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["ID", "User Name", "Agent Name", "Date", "Type", "Description"])
+        writer.writerow([
+            f"email-{email.email_id}",
+            f"{email.firstName or ''} {email.lastName or ''}".strip(),
+            None,
+            None,
+            "Email",
+            email.status or ("Sent to recipient" if email.is_sent else "Not sent"),
+        ])
+        output.seek(0)
+        return StreamingResponse(
+            output,
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=email-{email_id}.csv"}
+        )
+    elif log_id.startswith("call-"):
+        call_id = int(log_id.replace("call-", ""))
+        call = db.query(agent_models.CallRecord).filter(agent_models.CallRecord.id == call_id).first()
+        if not call:
+            raise HTTPException(status_code=404, detail="Call log not found")
+
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["ID", "User Name", "Agent Name", "Date", "Type", "Description"])
+        writer.writerow([
+            f"call-{call.id}",
+            None,
+            None,
+            call.created_at,
+            "Call",
+            f"From {call.from_contact_number} to {call.contact_number} - {call.result}",
+        ])
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=call-{call_id}.csv"}
+        )
+
+    else:
+        raise HTTPException(status_code=400, detail="Invalid log ID format")
+
+
+
+
+# DELETE LOG
+@router.delete("/{log_id}")
+def delete_log(log_id: str, db: Session = Depends(get_db)):
+    if log_id.startswith("email-"):
+        email_id = int(log_id.replace("email-", ""))
+        email = db.query(agent_models.EmailContent).filter(agent_models.EmailContent.id == email_id).first()
         if not email:
             raise HTTPException(status_code=404, detail="Email log not found")
         db.delete(email)
@@ -125,7 +180,7 @@ def delete_log(log_id: str, db: Session = Depends(get_db)):
 
     elif log_id.startswith("call-"):
         call_id = int(log_id.replace("call-", ""))
-        call = db.query(models.CallRecord).filter(models.CallRecord.id == call_id).first()
+        call = db.query(agent_models.CallRecord).filter(agent_models.CallRecord.id == call_id).first()
         if not call:
             raise HTTPException(status_code=404, detail="Call log not found")
         db.delete(call)
